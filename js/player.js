@@ -268,7 +268,7 @@
 
   /* ---------- keyboard ---------- */
   //  Space/K play-pause · ←/→ ±1s (Shift ±5s) · ,/. one frame back/forward
-  //  R restart · S speed · M mute · F fullscreen · D debug overlay
+  //  R restart · S speed · M mute · F fullscreen · D debug overlay · B bones
   document.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const frameDt = 1 / Duel.FPS;
@@ -305,6 +305,10 @@
         break;
       case 'd':
         Duel.debug = !Duel.debug;
+        dirty = true;
+        break;
+      case 'b':
+        Duel.showBones = !Duel.showBones; // skeleton overlay
         dirty = true;
         break;
       default:

@@ -1,11 +1,11 @@
 /* ==========================================================================
    scenes.js — the storyboard.
 
-   PHASE 1 CONTENT: the real background (sky, sun, stars, parallax cliffs,
-   ground, sunset → night over 60s) plus a TEST loop: two placeholder shapes
-   (blue = Kaze, red = Rook) dash, clash, recoil and leap. It exists to prove
-   the engine: keyframes, easing, camera, parallax and repeatable randomness.
-   Phase 4 replaces the test loop with the real 9 storyboard beats.
+   CURRENT CONTENT (phase 2): the real background (sky, sun, stars, parallax
+   cliffs, ground, sunset → night over 60s) plus a 12s demo loop of both
+   fighters idling, attacking and reacting. Open index.html?poses for a
+   gallery of every pose. Phase 4 replaces the demo with the 9 storyboard
+   beats.
    ========================================================================== */
 (function () {
   'use strict';
@@ -150,178 +150,162 @@
   Duel.GROUND_Y = GROUND_Y;
 
   /* ========================================================================
-     PHASE 1 TEST LOOP (12 seconds, repeats 5× over the 60s)
+     PHASE 2 DEMO: both fighters idle, attack and react, on a 12s loop.
+     Read the keyframe lists below like an animator's dope sheet:
+     [time, pose, easing INTO that pose]. Fast 'outExpo' strikes after
+     slower wind-ups is the core of anime timing: long anticipation,
+     near-instant hit, a held follow-through, then a slow recovery.
      ======================================================================== */
   const LOOP = 12;
-  const CLASH = 3.2; // when the shapes meet, in loop time
+  const KAZE_X = 760;
+  const ROOK_X = 1160;
+  const HIT_K = 3.62;  // Kaze's slash connects (loop time)
+  const HIT_R = 7.72;  // Rook's uppercut connects
 
-  // Keyframes for both shapes. Read these like an animator's dope sheet.
-  const blueX = track([
-    [0, 420],
-    [2, 420],
-    [CLASH, 900, 'inCubic'],     // dash: slow start, slams into the clash
-    [4.2, 640, 'outBack'],        // recoil with a little overshoot
-    [6, 640],
-    [7.5, 1560, 'inOutQuad'],     // leap over Rook
-    [10, 1560],
-    [11.5, 420, 'inOutQuad'],     // leap back home
-    [12, 420],
+  const kazeAnim = Duel.poseTrack(Duel.kaze, [
+    [0, 'idle'],
+    [2.4, 'idle'],
+    [2.9, 'ready', 'inOutQuad'],        // sink: anticipation
+    [3.05, 'ready'],
+    [3.45, 'slashWind', 'inOutCubic'],  // raise the blade
+    [3.52, 'slashWind'],                // tiny hold before the strike
+    [HIT_K, 'slash', 'outExpo'],        // STRIKE: ~0.1s
+    [4.05, 'slash'],                    // hold the follow-through
+    [4.9, 'idle', 'inOutCubic'],        // recover
+    [5.75, 'idle'],
+    [5.95, 'dodge', 'outCubic'],        // evade Rook's punch
+    [6.6, 'dodge'],
+    [7.3, 'idle', 'inOutQuad'],
+    [HIT_R, 'idle'],
+    [HIT_R + 0.1, 'hit', 'outExpo'],    // takes the uppercut
+    [8.3, 'hit'],
+    [9.3, 'idle', 'inOutCubic'],
+    [LOOP, 'idle'],
   ]);
-  const redX = track([
-    [0, 1500],
-    [2, 1500],
-    [CLASH, 1020, 'inCubic'],
-    [4.2, 1280, 'outBack'],
-    [10.5, 1280],
-    [12, 1500, 'inOutQuad'],      // walk back home
-  ]);
-  // Jump height: a half sine over each leap window.
-  function blueJump(lt) {
-    if (lt > 6 && lt < 7.5) return Math.sin(range(lt, 6, 7.5) * Math.PI) * 380;
-    if (lt > 10 && lt < 11.5) return Math.sin(range(lt, 10, 11.5) * Math.PI) * 380;
-    return 0;
-  }
-  // A full spin during each leap, easing out so it "lands" the rotation.
-  function blueSpin(lt) {
-    if (lt > 6 && lt < 7.5) return Ease.outCubic(range(lt, 6, 7.5)) * Math.PI * 2;
-    if (lt > 10 && lt < 11.5) return -Ease.outCubic(range(lt, 10, 11.5)) * Math.PI * 2;
-    return 0;
-  }
-  // Rook ducks as Kaze flies over (squash = shorter and wider).
-  const redSquash = track([[0, 1], [6.2, 1], [6.5, 0.7, 'outQuad'], [7.2, 0.7], [7.6, 1, 'outBack']]);
-  // Stretch along the direction of travel during the dash.
-  const dashStretch = track([[0, 1], [2, 1], [3.0, 1.35, 'inQuad'], [CLASH, 0.8, 'outQuad'], [3.7, 1, 'outBack']]);
 
-  // Camera: punch in on the clash, settle, slight tilt during leaps.
+  const rookAnim = Duel.poseTrack(Duel.rook, [
+    [0, 'idle'],
+    [HIT_K, 'idle'],
+    [HIT_K + 0.1, 'hit', 'outExpo'],    // takes the slash
+    [4.1, 'hit'],
+    [4.9, 'idle', 'inOutQuad'],
+    [5.3, 'idle'],
+    [5.75, 'punchWind', 'inOutQuad'],
+    [5.82, 'punchWind'],
+    [5.92, 'punch', 'outExpo'],         // straight punch (Kaze dodges)
+    [6.3, 'punch'],
+    [6.9, 'idle', 'inOutQuad'],
+    [7.0, 'idle'],
+    [7.45, 'uppercutWind', 'inOutQuad'],
+    [7.55, 'uppercutWind'],
+    [HIT_R, 'uppercut', 'outExpo'],     // rising uppercut (connects)
+    [8.2, 'uppercut'],
+    [9.4, 'idle', 'inOutCubic'],
+    [LOOP, 'idle'],
+  ]);
+
+  // Forward speed from the pose's x offset, sampled at two nearby times.
+  // (Deterministic: just two lookups, no stored previous frame.)
+  function speedOf(anim, lt) {
+    const dt = 0.04;
+    return (anim(lt).x - anim(Math.max(0, lt - dt)).x) / dt;
+  }
+
   const camZoom = track([
-    [0, 1],
-    [2, 1],
-    [CLASH, 1.28, 'inCubic'],
-    [3.8, 1.12, 'outQuad'],
-    [5.5, 1],
-    [12, 1],
+    [0, 1.22],
+    [2.4, 1.22],
+    [HIT_K, 1.38, 'inCubic'],
+    [4.6, 1.22, 'inOutQuad'],
+    [7.4, 1.22],
+    [HIT_R, 1.36, 'inCubic'],
+    [9, 1.22, 'inOutQuad'],
   ]);
 
-  // One placeholder fighter: a cel-shaded, outlined shape.
-  function drawTestFighter(ctx, x, y, pal, kind, rot, sx, sy) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(sx, sy);
-    ctx.translate(0, -110); // pivot at the shape's centre, feet at y
-    ctx.rotate(rot);
+  // Debug label above a fighter: which poses are blending right now.
+  function poseLabel(ctx, cam, x, text, color) {
+    const p = Camera.toScreen(cam, x, GROUND_Y - 470);
+    ctx.font = '600 24px ui-monospace, Menlo, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    const w = ctx.measureText(text).width + 20;
+    ctx.fillRect(p.x - w / 2, p.y - 18, w, 34);
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, p.x, p.y);
+  }
 
+  function drawDemo(ctx, t) {
+    const lt = t % LOOP;
+    const kPose = Duel.breathe(kazeAnim(lt), t, 1, 0);
+    const rPose = Duel.breathe(rookAnim(lt), t, 1, 1.7);
+
+    const sinceK = lt - HIT_K;
+    const sinceR = lt - HIT_R;
+    const shake =
+      (sinceK >= 0 ? 22 * Math.exp(-sinceK * 7) : 0) + (sinceR >= 0 ? 26 * Math.exp(-sinceR * 7) : 0);
+    const cam = Camera.make({ x: 960, y: 600, zoom: camZoom(lt), shake });
+
+    drawBackground(ctx, t, cam);
+    Camera.begin(ctx, cam, t);
+    // Soft ground shadows under each fighter's hips.
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath();
-    if (kind === 'diamond') {
-      ctx.moveTo(0, -110);
-      ctx.lineTo(70, 0);
-      ctx.lineTo(0, 110);
-      ctx.lineTo(-70, 0);
-    } else {
-      ctx.roundRect(-85, -105, 170, 210, 22);
-    }
-    ctx.closePath();
-
-    // 1) base colour
-    ctx.fillStyle = rgb(pal.main);
+    ctx.ellipse(KAZE_X + kPose.x, GROUND_Y + 2, 110, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(ROOK_X - rPose.x, GROUND_Y + 2, 125, 15, 0, 0, Math.PI * 2);
     ctx.fill();
-    // 2) cel shadow: a hard-edged darker half, clipped to the shape.
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = rgb(pal.shade);
-    ctx.fillRect(10, -200, 200, 400);
-    ctx.restore();
-    // 3) bold outline on top
-    ctx.lineWidth = 8;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = Duel.Palette.outline;
-    ctx.stroke();
-    ctx.restore();
-  }
+    Duel.rook.draw(ctx, rPose, { x: ROOK_X, y: GROUND_Y, facing: -1, scale: 1.05, t, vel: speedOf(rookAnim, lt) });
+    Duel.kaze.draw(ctx, kPose, { x: KAZE_X, y: GROUND_Y, facing: 1, t, vel: speedOf(kazeAnim, lt) });
+    Camera.end(ctx);
 
-  // A soft oval shadow on the ground; shrinks as the fighter goes up.
-  function drawGroundShadow(ctx, x, height) {
-    const k = 1 - Math.min(height / 500, 0.7);
-    ctx.fillStyle = `rgba(0,0,0,${0.35 * k})`;
-    ctx.beginPath();
-    ctx.ellipse(x, GROUND_Y + 4, 90 * k, 16 * k, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Clash burst: an expanding ring plus sparks. The sparks show the
-  // "repeatable randomness" idea: spark i always gets the same angle and
-  // speed from rand(i, seed), so scrubbing back shows the identical burst.
-  function drawClash(ctx, lt, x, y, loopIndex) {
-    const age = lt - CLASH;
-    if (age < 0 || age > 0.8) return;
-    const k = age / 0.8;
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    // ring
-    ctx.strokeStyle = `rgba(255,240,200,${1 - k})`;
-    ctx.lineWidth = 18 * (1 - k) + 2;
-    ctx.beginPath();
-    ctx.arc(x, y, 30 + 520 * Ease.outCubic(k), 0, Math.PI * 2);
-    ctx.stroke();
-    // sparks (a different pattern each loop: the seed includes loopIndex)
-    for (let i = 0; i < 24; i++) {
-      const ang = rand(i, 50 + loopIndex, 0, Math.PI * 2);
-      const dist = rand(i, 80 + loopIndex, 150, 480) * Ease.outQuart(k);
-      const len = 40 * (1 - k);
-      const px = x + Math.cos(ang) * dist;
-      const py = y + Math.sin(ang) * dist + 300 * k * k; // gravity pulls them down
-      ctx.strokeStyle = i % 2 ? `rgba(120,200,255,${1 - k})` : `rgba(255,150,60,${1 - k})`;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(px - Math.cos(ang) * len, py - Math.sin(ang) * len);
-      ctx.stroke();
+    if (Duel.debug) {
+      poseLabel(ctx, cam, KAZE_X + kPose.x, 'KAZE: ' + kazeAnim.label(lt), '#9fd4ff');
+      poseLabel(ctx, cam, ROOK_X - rPose.x, 'ROOK: ' + rookAnim.label(lt), '#ffab9f');
     }
-    ctx.restore();
+    ctx.font = '700 28px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillText('PHASE 2 · CHARACTER RIGS', W - 36, 36);
   }
 
+  /* ------------------------------------------------------------------------
+     Pose gallery (open index.html?poses): every pose side by side, still
+     except for breathing. Handy for tuning a pose's numbers.
+     ------------------------------------------------------------------------ */
+  function drawGallery(ctx, t) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#2a2140');
+    g.addColorStop(1, '#5a3550');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    const rows = [
+      { ch: Duel.kaze, y: 470, facing: 1, scale: 0.82 },
+      { ch: Duel.rook, y: 1000, facing: 1, scale: 0.82 },
+    ];
+    ctx.font = '600 22px ui-monospace, Menlo, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (const row of rows) {
+      const names = Object.keys(row.ch.poses);
+      const step = W / names.length;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(0, row.y, W, 4);
+      names.forEach((name, i) => {
+        const cx = step * (i + 0.5) - 40;
+        // x/y offsets zeroed so every pose stays in its own column.
+        const pose = Duel.breathe(row.ch.pose(name, { x: 0, y: 0, ground: 1 }), t, name === 'idle' ? 1 : 0);
+        row.ch.draw(ctx, pose, { x: cx, y: row.y, facing: row.facing, scale: row.scale, t });
+        ctx.fillStyle = '#fff';
+        ctx.fillText(name, cx + 40, row.y + 12);
+      });
+    }
+  }
+
+  const GALLERY = new URLSearchParams(location.search).has('poses');
   Duel.addScene({
-    name: 'phase1-test',
+    name: GALLERY ? 'pose-gallery' : 'phase2-demo',
     start: 0,
     end: 60,
-    draw(ctx, t) {
-      const loopIndex = Math.floor(t / LOOP);
-      const lt = t % LOOP; // time within the current 12s loop
-
-      // --- positions for this frame (all computed from lt) ---
-      const bob = Math.sin(t * 3) * 6; // idle breathing
-      const bx = blueX(lt);
-      const bh = blueJump(lt);
-      const rx = redX(lt);
-
-      // --- camera: follow the midpoint, lift with the jump, punch on clash ---
-      const age = lt - CLASH;
-      const cam = Camera.make({
-        x: (bx + rx) / 2,
-        y: 540 - bh * 0.35,
-        zoom: camZoom(lt),
-        rot: Math.sin(range(lt, 6, 7.5) * Math.PI) * 0.06 - Math.sin(range(lt, 10, 11.5) * Math.PI) * 0.06,
-        shake: age >= 0 ? 34 * Math.exp(-age * 5) : 0, // big jolt that dies away
-      });
-
-      drawBackground(ctx, t, cam);
-
-      // --- fighters + effects, in world space ---
-      Camera.begin(ctx, cam, t);
-      drawGroundShadow(ctx, bx, bh);
-      drawGroundShadow(ctx, rx, 0);
-      const st = dashStretch(lt);
-      drawTestFighter(ctx, rx, GROUND_Y + (bh ? 0 : bob * 0.5), Duel.Palette.rook, 'square', 0, st, redSquash(lt));
-      drawTestFighter(ctx, bx, GROUND_Y - bh + bob, Duel.Palette.kaze, 'diamond', blueSpin(lt), st, 1 / st);
-      drawClash(ctx, lt, 960, GROUND_Y - 120, loopIndex);
-      Camera.end(ctx);
-
-      // --- screen-space label ---
-      ctx.font = '700 28px system-ui, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'top';
-      ctx.fillStyle = 'rgba(255,255,255,0.8)';
-      ctx.fillText('PHASE 1 · ENGINE TEST', W - 36, 36);
-    },
+    draw: GALLERY ? drawGallery : drawDemo,
   });
 })();
