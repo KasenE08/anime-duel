@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover lets us draw under the iPhone notch area; we then
+       use env(safe-area-inset-*) in CSS to keep controls out of it. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <!-- When saved to the iPhone home screen, open without Safari's bars
+       (iPhone Safari has no real fullscreen for web pages otherwise). -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#000000">
+  <title>ANIME DUEL</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- #app fills the screen; #frame is the 16:9 box sized by JS to fit inside it. -->
+  <div id="app">
+    <div id="frame">
+      <canvas id="stage"></canvas>
+
+      <!-- Big centered button shown at the start and at the end. -->
+      <button id="bigPlay" class="big-play" aria-label="Play"></button>
+
+      <!-- Small message bubble (used for the iPhone fullscreen tip). -->
+      <div id="toast" class="toast" role="status"></div>
+
+      <!-- Playback controls. Auto-hide while playing. -->
+      <div id="controls" class="controls">
+        <div id="scrub" class="scrub" role="slider" aria-label="Timeline"
+             aria-valuemin="0" aria-valuemax="60" aria-valuenow="0" tabindex="0">
+          <div class="scrub-track">
+            <div class="scrub-fill"></div>
+            <div class="scrub-beats"></div>
+            <div class="scrub-thumb"></div>
+          </div>
+          <div class="scrub-bubble"></div>
+        </div>
+        <div class="bar">
+          <button id="btnPlay" aria-label="Play"></button>
+          <button id="btnRestart" aria-label="Restart"></button>
+          <span id="time" class="time">0.0 / 60.0</span>
+          <span class="spacer"></span>
+          <button id="btnSpeed" class="text-btn" aria-label="Playback speed">1×</button>
+          <button id="btnSound" aria-label="Sound on/off"></button>
+          <button id="btnFull" aria-label="Fullscreen"></button>
+        </div>
+      </div>
+    </div>
+    <div class="rotate-hint">↻ Rotate your phone for the best view</div>
+  </div>
+
+  <!-- Plain <script> tags (no modules, no build step), so the page also works
+       when opened straight from disk. Every file adds itself to one global
+       object, window.Duel. Order matters: engine first, then the things that
+       use it, then player.js which starts everything. -->
+  <script src="js/timeline.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/characters.js"></script>
+  <script src="js/vfx.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/scenes.js"></script>
+  <script src="js/player.js"></script>
+</body>
+</html>
